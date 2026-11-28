@@ -1,4 +1,5 @@
 import {EditorState} from "@codemirror/state"
+import {ensureSyntaxTree} from "@codemirror/language"
 import {CompletionContext, CompletionResult, CompletionSource} from "@codemirror/autocomplete"
 import {wast, wastLanguage, localCompletionSource} from "@exercism/codemirror-lang-wast"
 import ist from "ist"
@@ -6,7 +7,13 @@ import ist from "ist"
 function state(doc: string, extensions = [wastLanguage]) {
   let cur = doc.indexOf("|")
   doc = doc.slice(0, cur) + doc.slice(cur + 1)
-  return {state: EditorState.create({doc, selection: {anchor: cur}, extensions}), cur}
+  let s = EditorState.create({doc, selection: {anchor: cur}, extensions})
+  // EditorState.create parses for at most 20ms, and the editor finishes
+  // the parse in the background. On a busy machine the tree would stop
+  // short of the cursor. Finish the parse, and apply an empty
+  // transaction so that syntaxTree(state) returns the full tree.
+  ensureSyntaxTree(s, doc.length, 5000)
+  return {state: s.update({}).state, cur}
 }
 
 // The labels offered by localCompletionSource, sorted.
